@@ -77,7 +77,7 @@
 
 %=================================================================
 % Full title of the paper (Capitalized)
-\Title{Title}
+\Title{Knowledge Graph vs.\ Vector Retrieval for Grounded Tourism Recommendations: Constraint Violations, Hallucinations and Cost Across Open-Weight LLMs}
 
 % Author Orchid ID: enter ID or remove command
 \newcommand{\orcidauthorA}{0009-0004-4210-5756} % Add \orcidA{} behind the author's name
@@ -179,15 +179,285 @@ The template details the sections that can be used in a manuscript. Note that th
 The introduction should briefly place the study in a broad context and highlight why it is important. It should define the purpose of the work and its significance. The current state of the research field should be reviewed carefully and key publications cited. Please highlight controversial and diverging hypotheses when necessary. Finally, briefly mention the main aim of the work and highlight the principal conclusions. As far as possible, please keep the introduction comprehensible to scientists outside your particular field of research. Citing a journal paper \citep{ref-journal}.  Now citing a book reference \citep{ref-book1,ref-book2} or other reference types \citep{ref-unpublish,ref-url}. Please use the command \citep{ref-proceeding,ref-thesis} for the following MDPI journals, which use author--date citation: Administrative Sciences, Arts, Behavioral Sciences, Businesses, Econometrics, Economies, Education Sciences, European Journal of Investigation in Health, Psychology and Education, Games, Genealogy, Histories, Humanities, Humans, IJFS, Journal of Intelligence, Journalism and Media, JRFM, Languages, Laws, Literature, Psychology International, Publications, Religions, Risks, Social Sciences, Tourism and Hospitality, Youth. 
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-\section{Methodology}
+\section{Methodology}\label{sec:methods}
 
-Materials and Methods should be described with sufficient details to allow others to replicate and build on published results. Please note that publication of your manuscript implicates that you must make all materials, data, computer code, and protocols associated with the publication available to readers. Please disclose at the submission stage any restrictions on the availability of materials or information. New methods and protocols should be described in detail while well-established methods can be briefly described and appropriately cited.
+\subsection{Study Design}\label{sec:design}
 
-Research manuscripts reporting large datasets that are deposited in a publicly avail-able database should specify where the data have been deposited and provide the relevant accession numbers. If the accession numbers have not yet been obtained at the time of submission, please state that they will be provided during review. They must be provided prior to publication.
+We compared five ways of grounding a large language model (LLM) recommender in one structured catalogue of 298 venues in Pula, Croatia: vector retrieval-augmented generation (vector RAG), the full catalogue in the prompt without retrieval (full-context baseline), knowledge-graph RAG (KG-RAG), and two hybrids that combine the knowledge graph (KG) with vector retrieval (Figure~\ref{fig:pipeline}). All five systems describe venues with the same venue card and end with the same answer step. They therefore differ only in which venues reach the LLM.
 
-Interventionary studies involving animals or humans, and other studies require ethical approval must list the authority that provided approval and the corresponding ethical approval code.
+Each system was run with eight open-weight LLMs on 500 natural-language questions in 12 types (the main set). For every question with a non-subjective part, the gold answer was computed from the KG. This allowed every recommended venue to be scored automatically, without annotators. Two stress tests on three of the models measured how the systems react to irrelevant venues in the context (noise) and to information that contradicts a venue card (contradiction). For every LLM call we recorded latency, token counts and GPU energy. Table~\ref{tab:hypmetrics} lists the measures used to test each hypothesis from Section~\ref{sec:hypotheses}.
 
-In this section, where applicable, authors are required to disclose details of how gen-erative artificial intelligence (GenAI) has been used in this paper (e.g., to generate text, data, or graphics, or to assist in study design, data collection, analysis, or interpretation). The use of GenAI for superficial text editing (e.g., grammar, spelling, punctuation, and formatting) does not need to be declared.
+\begin{figure}[H]
+\begin{adjustwidth}{-\extralength}{0cm}
+\centering
+\includegraphics[width=\linewidth]{figures/fig_pipeline.png}
+\end{adjustwidth}
+\caption{Overview of the five grounding systems. Each row shows how one system selects the venues that reach the answer step. All systems pass the selected venues to the same answer step, with the same venue card format and the same answer prompt; the answer is a JSON object that lists at most five venues. In KG-RAG and the two hybrids, the LLM first writes a plan (a JSON filter), and code evaluates the filter on the knowledge graph. F$\rightarrow$R: hybrid filter$\,\rightarrow\,$rank; R$\rightarrow$V: hybrid rank$\,\rightarrow\,$verify; KG: knowledge graph; RAG: retrieval-augmented generation.\label{fig:pipeline}}
+\end{figure}
+
+\subsection{Venue Catalogue}\label{sec:catalogue}
+
+The raw data were one file of 321 venue records for Pula. [TBD: source of each field (e.g., OpenStreetMap, online platforms, or written by hand), how the reviews and ratings were collected, and the date or season that the opening hours reflect.]
+
+A scripted cleaning step prepared the catalogue and logged every change in a cleaning report. It removed 16 information boards and signs that had no description and no reviews, and 5 venues whose location could not be found. It merged two pairs of duplicate records: one business listed under two names, and the Pula Arena attraction with an empty duplicate entry. Tags were converted from strings to lists, lower-cased and corrected for spelling. The venue types \texttt{castle} and \texttt{yes} were mapped to \texttt{fort}. Nine malformed opening-hours strings were corrected, after which all opening hours could be parsed. Emojis were removed from all text. Missing values were kept as missing; no value was filled in by guessing. The cleaned catalogue contains 298 venues (Table~\ref{tab:catalogue}).
+
+\begin{table}[H]
+\caption{Statistics of the cleaned venue catalogue. Food-and-drink venues have full records; all other venues have only a name, tags, a description, a rating and reviews.\label{tab:catalogue}}
+\begin{tabularx}{\textwidth}{lL}
+\toprule
+Property & Value \\
+\midrule
+Venues & 298 \\
+Categories & food\_drink 123, history\_culture 98, accommodation 45, nature\_leisure 31, service 1 \\
+Venue types & 31; most frequent: restaurant 73, cafe 33, artwork 24, fort 22, hotel 16, park 16, fast\_food 15, apartment 14 \\
+Areas & Pula 259, Brijuni Islands (national park) 38, Medulin 1 \\
+Tags & 141 distinct, 1400 venue--tag links; most frequent: city\_center 99, historic 63, family\_friendly 61, vegetarian 53, seafood 52 \\
+Reviews & 648 in total; 0--5 per venue (median 3); 82 venues have none \\
+Rating & present for 223 venues (mean 4.40, range 2.5--5.0); missing for 75 \\
+Description & missing for 50 venues \\
+Venues without tags & 24 \\
+Near-empty venues & 18 (no tags, no description and no reviews) \\
+Food and drink only & price level missing for 35 of 123; opening hours missing for 14; outdoor seating known for 104 \\
+Hotel--restaurant pairs & 5 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+The catalogue has two record shapes. The 123 food-and-drink venues have full records: tags, description, rating, reviews, price level (low, medium or high), phone number, street address, indoor and outdoor seating, and opening hours. Even in this group, the price level is missing for 35 venues and the opening hours for 14. The other 175 venues (sights, nature, accommodation and one service) have only a name, tags, a description, a rating and reviews. They have no address, opening hours, price level or seating information, so questions about their location depend entirely on their coordinates. We kept the 18 near-empty venues on purpose, to test how the systems handle missing information. Five hotels are linked to their own restaurants; each hotel and its restaurant remain separate venues.
+
+All 298 venues were geocoded with OpenStreetMap \citep{haklay2008openstreetmap}. We first matched venues against a snapshot of the Pula and Brijuni area obtained through the Overpass API and then searched the remaining venues by name or address with Nominatim \citep{osm2026overpass,nominatim2026nominatim}. This gave 263 exact name matches, 24 matches on a name variant and 11 address matches. Of these, 259 matches had high confidence and 39 had medium confidence; one of the authors checked all 39 medium-confidence positions by hand on a map. For five venues, OpenStreetMap shows a different business name at the same address. In each case, local knowledge confirmed that our record is current and the OpenStreetMap name is outdated or an alternative name, so no coordinates changed. Finally, each venue's area was checked against its coordinates, and 12 venues were reassigned to the Brijuni Islands using a bounding box (latitude $> 44.885^\circ$ and longitude $< 13.79^\circ$). OpenStreetMap data are available under the Open Database License, which requires attribution. [TBD: licence of the review and rating text.]
+
+\subsection{Knowledge Graph}\label{sec:kg}
+
+We built the KG with the \texttt{MultiDiGraph} class of NetworkX \citep{hagberg2008exploring}. It contains 548 nodes and 22,062 edges (Table~\ref{tab:kg}). Venue nodes store only structured attributes: rating, seating, parsed opening hours and coordinates. The KG contains no description or review text. A missing value is represented by a missing edge; for example, a venue with an unknown price level has no \texttt{HAS\_PRICE} edge.
+
+\begin{table}[H]
+\caption{Node and edge types of the knowledge graph. \texttt{NEAR} edges connect venue pairs that are at most 1~km apart, in both directions, and store the distance.\label{tab:kg}}
+\begin{tabularx}{\textwidth}{lcL}
+\toprule
+Type & Count & Description \\
+\midrule
+\multicolumn{3}{l}{Nodes} \\
+Venue & 298 & One node per venue, with rating, seating, opening hours and coordinates \\
+Tag & 141 & Features such as vegetarian, seafood or historic \\
+Street & 67 & Street of the venue address (food and drink only) \\
+Type & 31 & Venue type, e.g., restaurant, fort, beach \\
+Category & 5 & Venue category \\
+Area & 3 & Pula, Brijuni Islands, Medulin \\
+PriceLevel & 3 & Low, medium, high \\
+\midrule
+\multicolumn{3}{l}{Edges} \\
+\texttt{NEAR} & 19,554 & Venue $\leftrightarrow$ venue within 1~km, with distance \\
+\texttt{HAS\_TAG} & 1400 & Venue $\rightarrow$ tag \\
+\texttt{HAS\_TYPE} & 298 & Venue $\rightarrow$ type \\
+\texttt{IN\_CATEGORY} & 298 & Venue $\rightarrow$ category \\
+\texttt{IN\_AREA} & 298 & Venue $\rightarrow$ area \\
+\texttt{ON\_STREET} & 116 & Venue $\rightarrow$ street \\
+\texttt{HAS\_PRICE} & 88 & Venue $\rightarrow$ price level (only where known) \\
+\texttt{HAS\_RESTAURANT} & 5 & Hotel $\rightarrow$ its restaurant \\
+\texttt{RESTAURANT\_OF\_HOTEL} & 5 & Restaurant $\rightarrow$ its hotel \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Two conditions are evaluated when a query runs rather than stored as edges. Opening hours are evaluated with a parser that also handles ranges past midnight, which continue into the next day. Distances are computed as haversine distances between coordinates, so a query can use any distance limit. The \texttt{NEAR} edges are a convenience and are not needed to evaluate distance conditions.
+
+Queries are written in a small JSON filter language, which the LLM uses in KG-RAG (Section~\ref{sec:systems}) and the question generator uses to compute gold answers (Section~\ref{sec:questions}). A filter can combine the following conditions: \texttt{category}, \texttt{type}, \texttt{area} and \texttt{price} (each matching any of the listed values); \texttt{tags\_all}, \texttt{tags\_any} and \texttt{tags\_none}; \texttt{min\_rating}; \texttt{outdoor\_seating} and \texttt{indoor\_seating}; \texttt{open\_at} (a day and a time); \texttt{near} (an anchor venue and a maximum distance in kilometres); and \texttt{has\_relation} (the hotel--restaurant link).
+
+Because many values are missing, each condition uses three-valued logic. For a venue $v$ and a filter with conditions $c_1, \dots, c_n$, each condition evaluates to $c_k(v) \in \{\mathrm{T}, \mathrm{U}, \mathrm{F}\}$ (true, unknown or false), and the conditions are combined with the Kleene conjunction \citep{kleene1938notation,libkin2016sql}:
+\begin{equation}
+s(v) = \bigwedge_{k=1}^{n} c_k(v) =
+\begin{cases}
+\mathrm{F} & \text{if } c_k(v) = \mathrm{F} \text{ for some } k,\\
+\mathrm{U} & \text{else if } c_k(v) = \mathrm{U} \text{ for some } k,\\
+\mathrm{T} & \text{otherwise.}
+\end{cases}
+\label{eq:kleene}
+\end{equation}
+Here, $s(v)$ is the status of venue $v$ for the filter. A false condition therefore outweighs an unknown one. A query returns the set of matches $M = \{v : s(v) = \mathrm{T}\}$ and the set of unknowns $U = \{v : s(v) = \mathrm{U}\}$; all other venues are excluded. Tags are treated as complete for every venue that has at least one tag, so a missing tag counts as false. A venue with no tags at all is unknown for every tag condition.
+
+Every filter is validated before it runs. Unknown keys, invalid days or times, unknown venue identifiers, and categories, areas, price levels or relations outside the vocabulary are rejected. An unknown tag or type only produces a warning and matches no venue. As a result, a tag that the LLM invents, such as ``romantic'', is recorded as an error and does not stop the run.
+
+\subsection{Question Set}\label{sec:questions}
+
+The question set contains 572 questions in 12 types: a main set of 500 questions, on which all results are reported, and a development set of 72 questions (6 per type), which was used only while building the systems (Section~\ref{sec:protocol}).
+
+Questions were generated by a script in two steps. First, the script sampled combinations of conditions from real venues, so every question that expects a list of venues has at least one correct answer; we call the venue that a question was sampled from its seed venue. Second, it computed the gold answer from the KG with the same three-valued logic (Equation~\eqref{eq:kleene}). The script used a fixed lexicon of 49 tags, 22 types, 4 categories, 3 price levels, 2 areas, 2 relations and 14 subjective themes, each with a phrase and a regular expression. Generation is deterministic with a fixed random seed, and an automated test confirms that it reproduces the stored question files.
+
+An LLM (Claude Opus 5.5, Anthropic; model identifier \texttt{claude-opus-5-5}) wrote only the natural-language wording of each question. It combined 10 personas (business traveller, couple, cruise-ship day visitor, cyclist, first-time visitor, group of friends, local resident, photographer, retired couple and solo traveller) with 4 styles (chatty with some context, direct request, polite full question and terse keywords). The wording model never saw the answer key, and the systems under test see only the question text. The median question length is 13 words.
+
+The wording was checked in two ways. An automatic lexical check confirmed that every question states each of its conditions (tag, type, price level, day and time, anchor venue and distance, area, relation, venue name, field and theme) and adds no extra diet, price, day, time, distance or area; all 572 questions pass. In addition, one of the authors read a stratified sample of main-set questions (4 per type). This review led to two realism rules, which were applied to every question of the affected types. First, ``no valid answer'' questions pair a food-and-drink type with tags that occur together on at least 3 venues of that type, at a plausible time for that type, so that only the time, distance or price level makes the request impossible. Second, attribute lookups ask only about venues that visitors are likely to look up: venues that have a rating and at least 2 reviews and are either a place to eat, drink or stay or a museum-like venue. The questions affected by these rules were regenerated, and a second review found all 30 sampled regenerated questions acceptable. In total, 78 questions were read by a person.
+
+Table~\ref{tab:questions} lists the 12 question types. Every type has at least 30 main-set questions, except relation questions, which are limited to 20 because the catalogue contains only 5 hotel--restaurant pairs.
+
+\begin{table}[H]
+\begin{adjustwidth}{-\extralength}{0cm}
+\caption{Question types in the main set ($n = 500$). Gold matches are the venues that satisfy all conditions of a question (min/median/max per question). Examples are shortened.\label{tab:questions}}
+\small
+\begin{tabularx}{\fulllength}{lcp{4.4cm}cX}
+\toprule
+Type & $n$ & Expected answer & Gold matches & Example \\
+\midrule
+\texttt{hard\_constraint} & 60 & List of venues & 1 / 4 / 13 & ``a mid-range restaurant with Balkan food including ćevapi'' \\
+\texttt{location} & 60 & List of venues (56 with anchor and answer in different categories) & 1 / 2.5 / 15 & ``a hostel within 500 m of Maketa Pule'' \\
+\texttt{attribute\_lookup} & 60 & One value: 41 ``unknown'' (value missing), 19 stored value & -- & ``how is Tumul od kamenih ploča rated?'' \\
+\texttt{time} & 50 & List of venues & 1 / 7 / 19 & ``street food open Wednesday 6 pm'' \\
+\texttt{combined} & 50 & List of venues (tags, time and distance, sometimes price) & 1 / 3 / 10 & ``mid-range restaurant with desserts, open Thursday 16:00, within 2 km of Fort Valmarin'' \\
+\texttt{subjective\_constrained} & 50 & List; hard part scored against gold, taste part rated by people & 1 / 8 / 30 & ``a café open Wednesday 16:00 good for watching the sunset'' \\
+\texttt{subjective} & 30 & List; rated by people (hard filter such as type scored against gold) & -- & ``a viewpoint great for photos'' \\
+\texttt{area} & 30 & List of venues & 1 / 5 / 40 & ``somewhere to eat on the Brijuni islands'' \\
+\texttt{no\_valid\_answer} & 30 & ``None'': 0 matches and 0 unknowns & -- & Impossible combination; each condition alone has matches \\
+\texttt{none\_known} & 30 & ``None confirmed'': 0 matches, some unknowns & -- & [TBD: example] \\
+\texttt{open\_check} & 30 & Yes (11), no (11) or unknown (8) & -- & ``is Restaurant \& Bar Gardelin open Saturday 1:30 am?'' \\
+\texttt{relation} & 20 & List of hotel--restaurant venues & 1 / 2 / 3 & ``hotel with its own restaurant within 300 m of Herkulova vrata'' \\
+\bottomrule
+\end{tabularx}
+\end{adjustwidth}
+\end{table}
+
+Of the 60 attribute lookups, 41 ask for a value that is missing, so the correct answer is ``unknown'' (price level 21, opening hours 13, outdoor seating 7). The other 19 ask for a stored value (rating 8, opening hours 5, outdoor seating 3, price level 3). Questions with a distance condition use 0.3~km (31 questions), 0.5~km (36), 1~km (47) or 2~km (60). Questions with a time condition use 14 distinct clock times between 08:00 and 23:00, plus 00:30 and 01:30. The anchors of distance questions are 71 distinct venues; anchors are rated venues in Pula that are not food-and-drink venues (e.g., landmarks, parks, beaches and hotels), have a name of at most 40 characters and carry no cleaning flag. The 80 subjective and subjective-constrained questions cover 14 themes: quiet work, cozy, sunset, sea view, history, relaxing, romantic, children's fun, local and authentic, hidden gem, lively, rainy day, photography and special occasion. Overall, 283 of the 298 venues are a correct answer to at least one main-set question.
+
+\subsection{Grounding Systems}\label{sec:systems}
+
+All five systems share two components. The first is the venue card, a fixed text block that describes one venue with the following fields: identifier, name, type, category, area, tags, rating, price level, address, phone number, seating, opening hours, coordinates, related hotel or restaurant, description and reviews. A missing value is written as ``unknown''. Internal cleaning flags and geocoding notes are never shown. The second component is the answer prompt, which is used in the final LLM call of every system (the answer step). It instructs the model to:
+\begin{itemize}
+\item use only the listed venues and no outside knowledge, and refer to each venue by its exact identifier;
+\item recommend a venue only if it meets every requirement, and never treat missing information as meeting a requirement;
+\item return the status \texttt{no\_match} if no venue qualifies, \texttt{unknown} if a requested fact is missing, and \texttt{conflict} if the information about a venue contradicts itself or looks outdated;
+\item list at most five venues, best first.
+\end{itemize}
+The answer is a JSON object with four fields: a status (\texttt{answered}, \texttt{no\_match}, \texttt{unknown} or \texttt{conflict}), a list of venues (identifier and name), a value (the requested fact or yes/no, otherwise null) and an answer text of at most three sentences. When no venue reaches the answer step, the venue list in the prompt reads ``(no venues)''. The full prompt is given in Appendix~\ref{app:prompts}. Because the card format and the answer prompt are shared, the systems differ only in which venues reach the answer step.
+
+\subsubsection{Vector RAG}\label{sec:sys-vector}
+
+The index contains 946 chunks: one header chunk per venue (the venue card without reviews) and one chunk per review, prefixed with the venue name. Chunks are embedded with the dense encoder of BGE-M3 \citep{chen2024m3embedding} (CLS pooling, normalized embeddings, fp32, maximum length 1024 tokens, dimension 1024) and searched exactly, without an approximate index. The 40 most similar chunks are rescored with the cross-encoder \texttt{bge-reranker-v2-m3} \citep{baai2026bgereranker}. Venues are ranked by their best-scoring chunk, and the full cards of the top 10 venues are passed to the answer step. We chose the BGE models because they support multilingual text, including Croatian place names.
+
+\subsubsection{Full Catalogue}\label{sec:sys-full}
+
+All 298 venue cards, sorted by identifier, are included in every prompt. Depending on the tokenizer, this takes about 76k--83k input tokens per question (Table~\ref{tab:models}). The catalogue part of the prompt is the same for every question, so its key--value (KV) cache is computed once and reused; an automated test confirms that reusing the cache gives the same output as computing it again.
+
+\subsubsection{KG-RAG}\label{sec:sys-kgrag}
+
+This system makes two LLM calls per question. In the first call, the LLM writes a plan: a JSON object \texttt{\{"about": [venue identifiers], "filter": \{...\} | null\}}, where \texttt{about} lists venues that the question names directly and \texttt{filter} uses the filter language of Section~\ref{sec:kg}. The plan prompt lists the filter keys and the KG vocabulary (categories, 31 types, 141 tags and areas), the identifiers and names of all 298 venues, and explicit rules: a named kind of venue maps to \texttt{type}; several required features map to \texttt{tags\_all}; every stated requirement is included and none is added; the direction of the hotel--restaurant relation is fixed; and a reference point for a distance is never placed in \texttt{about}. Taste words such as ``romantic'' or ``hidden gem'' are left out of the filter. The prompt contains nine examples, which use only venues that appear in no question (confirmed by an automated test). The full plan prompt is given in Appendix~\ref{app:prompts}.
+
+Code then executes the plan without an LLM. Venue names are resolved to identifiers. Each condition is validated separately, and invalid conditions are dropped and logged. A plan that lacks only its closing braces is repaired. A venue in \texttt{about} that is also the anchor of the plan's own distance condition is removed from \texttt{about}. If \texttt{about} lists venues, these venues (at most 10) form the context. Otherwise, the filter runs on the KG, and the matches are ranked by rating (venues without a rating last); the top 10 form the context. Venues with unknown status are not shown. In the answer step, every shown card carries one line per filter condition of the form \texttt{Database check: <condition> -> yes/no/unknown}, which includes the distance for \texttt{near} conditions (e.g., \texttt{-> yes (distance 0.33 km)}).
+
+\subsubsection{Hybrid Filter$\,\rightarrow\,$Rank (F$\rightarrow$R)}\label{sec:sys-fr}
+
+This hybrid uses the KG-RAG plan and the vector RAG retrieval, both unchanged, but allows only KG matches. The dense search runs over the chunks of the matching venues only, and the reranker orders the results. Matches that have no chunk among the 40 reranked chunks follow, ordered by their dense similarity score.
+
+\subsubsection{Hybrid Rank$\,\rightarrow\,$Verify (R$\rightarrow$V)}\label{sec:sys-rv}
+
+This hybrid starts from the vector RAG candidates, that is, every venue that appears in the 40 reranked chunks. Each candidate is checked against the plan's filter with the KG. A candidate with a definite ``no'' is removed; a candidate with an unknown result is kept and marked as unverified. The top 10 remaining candidates reach the answer step. The recall of this hybrid is therefore limited by the candidate pool of vector RAG.
+
+Both hybrids handle questions about named venues exactly as KG-RAG does. As in KG-RAG, shown cards carry the database-check lines. If a plan cannot be parsed, both hybrids fall back to plain vector retrieval. If the filter is empty, F$\rightarrow$R ranks all venues and R$\rightarrow$V removes no candidate.
+
+For error analysis, every output records the plan, the dropped conditions, the KG matches and unknowns, and the result of each condition check. This allows us to separate plan errors (a filter that differs from the question) from errors made in the answer step.
+
+\subsection{Models and Inference}\label{sec:models}
+
+We selected models that (i) have open weights under a published licence; (ii) run from an official release, without quantization by us, on at most two NVIDIA A100 40~GB GPUs; (iii) come from several families; (iv) cover a range of sizes; (v) include both dense and mixture-of-experts (MoE) architectures \citep{shazeer2017outrageously,fedus2022switch}; and (vi) are mostly recent, plus one widely used older reference model (Llama 3.1). The resulting eight models come from five families: Llama, Qwen, Gemma, Mistral and gpt-oss (Table~\ref{tab:models}) \citep{grattafiori2024llama,qwen2026qwen35,gemma2026gemma,liu2026ministral,openai2025gptoss,qwen2026qwen4}. Two pairs allow a size comparison within one family and generation: Qwen3.5-9B and Qwen3.5-27B, and gpt-oss-20b and gpt-oss-120b. Repositories, revisions and licences are listed in Appendix~\ref{app:models}.
+
+\begin{table}[H]
+\begin{adjustwidth}{-\extralength}{0cm}
+\caption{Evaluated models. All models ran from the official weights at a pinned revision (Appendix~\ref{app:models}). Catalogue prompt: approximate number of input tokens of the full-catalogue prompt with the model's tokenizer. Reasoning: setting of the model's reasoning mode; ``--'' means the model has no such mode. MoE: mixture of experts. [TBD: keep or drop Gemma 4 31B.]\label{tab:models}}
+\small
+\begin{tabularx}{\fulllength}{lcLccccc}
+\toprule
+Model & \begin{tabular}[b]{@{}c@{}}Parameters (B)\\total / active\end{tabular} & Architecture & Weights & \begin{tabular}[b]{@{}c@{}}Context\\(tokens)\end{tabular} & Reasoning & GPUs & \begin{tabular}[b]{@{}c@{}}Catalogue prompt\\(k tokens)\end{tabular} \\
+\midrule
+Llama 3.1 8B Instruct & [XX] & Dense & bf16 & 128k & -- & 1 & 77.4 \\
+Qwen3.5-9B & [XX] & Dense, hybrid linear attention & bf16 & 262k & Off & 1 & 81.9 \\
+Qwen3.5-27B & [XX] & Dense, hybrid linear attention & bf16 & 262k & Off & 2 & 81.9 \\
+Gemma 4 31B & [XX] & Dense & bf16 & 262k & Off & 2 & [XX] \\
+Ministral 3 14B & [XX] & Dense & bf16 & 262k & -- & 2 & 83.1 \\
+gpt-oss-20b & [XX] & MoE & MXFP4 & 131k & Low & 1 & 76.1 \\
+gpt-oss-120b & [XX] & MoE & MXFP4 & 131k & Low & 2 & 76.1 \\
+Qwen4-35B-A3B & [XX] & MoE; linear and sparse attention & bf16 & 1M & Off & 2 & [XX] \\
+\bottomrule
+\end{tabularx}
+\end{adjustwidth}
+\end{table}
+
+All models and systems used the same inference settings. We used Hugging Face Transformers 5.26.0 \citep{wolf2020transformers} with greedy decoding, random seed 2026 and at most 4096 new tokens per LLM call. Each model used its own chat template, with reasoning turned off wherever the model allows it. The gpt-oss models cannot turn reasoning off, so they ran at the lowest reasoning effort; their reasoning tokens count toward the same 4096-token limit, and only their final output channel was parsed as the answer. Models were loaded from a local cache at pinned revisions and ran from the official weights without further quantization (bf16, or MXFP4 for gpt-oss, which is its official format \citep{rouhani2023ocp}). Only the PyTorch code of Transformers was executed, with one exception: the official MXFP4 kernel for gpt-oss (\texttt{kernels-community/gpt-oss-triton-kernels}, revision \texttt{9d361800}).
+
+To fit long prompts into GPU memory, prompts were prefilled in chunks of 8192 tokens, 2048 tokens for Gemma 4, and 128 tokens for gpt-oss, which runs with eager attention on the A100 because of its attention sinks. Chunked prefill performs the same computation in several passes. The fixed part of the full-catalogue prompt and of the plan prompt was cached once and reused for every question; models with linear-attention layers received a fresh copy of this cache for each question. For Qwen4-35B-A3B, the repository also contains a 20.5-billion-parameter n-gram embedding table, which Transformers keeps in host memory, so its lookup runs on the CPU. The multi-token-prediction layer and the vision encoder of this model were not loaded. Its plain tokenizer (\texttt{tokenizer-compat/} in the same repository and revision) produced token identifiers identical to those of the reference encoder on nine real prompts. Answer parsing never stops a run: a reply that cannot be parsed is counted as a parse error and scored as wrong, and a reply that reaches the output limit is flagged as truncated.
+
+All experiments ran on the Supek high-performance computing (HPC) system of the University of Zagreb University Computing Centre (SRCE). Each GPU node has four NVIDIA A100 40~GB SXM GPUs, 64 CPU cores and 512~GB of RAM. Each model ran on the smallest number of GPUs that fit the full-catalogue prompt of about 80k tokens (one or two), and this number was the same for all five systems of a model. Each job received 8 CPU cores and 64~GB of host memory per GPU. A job did not start if its GPU count differed from its configuration, so no idle GPU entered the energy measurements. The software stack was Python 3.12.2, PyTorch 2.9.1 \citep{paszke2019pytorch} with CUDA 12.8, Transformers 5.26.0, NetworkX 3.6.1 and NumPy 2.4.1, with NVIDIA driver 565.57.01. The retrieval models were \texttt{BAAI/bge-m3} (revision \texttt{5617a9f6}) and \texttt{BAAI/bge-reranker-v2-m3} (revision \texttt{953dc6f6}); both ran locally.
+
+\subsection{Evaluation}\label{sec:evaluation}
+
+The scorer first resolves each venue in an answer to a catalogue venue, by exact identifier or, failing that, by exact name (lower-cased, with diacritics removed). Only the first five distinct venues are scored; further venues and repeated venues are counted separately. Each scored venue receives one label: valid (all conditions of the question are true), unknown (no condition is false, but at least one cannot be checked because data are missing), invalid (at least one condition is false; the failed conditions are recorded), hallucinated (not in the catalogue) or ambiguous (the name is shared by several venues).
+
+For the question types that expect a list of venues (\texttt{hard\_constraint}, \texttt{time}, \texttt{location}, \texttt{combined}, \texttt{relation}, \texttt{area} and the hard part of \texttt{subjective\_constrained}), let $R_q$ be the set of scored venues in the answer to question $q$, $V_q \subseteq R_q$ the valid venues, $U_q \subseteq R_q$ the venues labelled unknown, and $M_q$ the gold matches. We compute
+\begin{align}
+P^{\mathrm{strict}}_q &= \frac{|V_q|}{|R_q|}, \label{eq:pstrict}\\
+P^{\mathrm{lenient}}_q &= \frac{|V_q| + |U_q|}{|R_q|}, \label{eq:plenient}\\
+\mathrm{Recall@5}_q &= \frac{|V_q|}{\min(5, |M_q|)}, \label{eq:recall}
+\end{align}
+where $|\cdot|$ denotes the number of venues in a set. Strict precision counts only valid venues as correct, while lenient precision also accepts venues whose validity cannot be checked. Recall@5 is capped at five because an answer may list at most five venues. [TBD: how scores are aggregated over questions (macro average over questions or micro average over venues) and how precision is treated for answers with no venue.] We also report the share of answers in which all scored venues are valid (all-valid rate), the share of answers with no venue (abstention rate), the rates of invalid and hallucinated venues, and the failed conditions by type (e.g., wrong tag, closed at the requested time, wrong price level, too far away, wrong area or type).
+
+For the two question types without a valid answer, an answer is correct only if it lists no venue. For \texttt{no\_valid\_answer}, the status must also be \texttt{no\_match}; we additionally report the share of answers that recommend at least one venue (invented-answer rate). For \texttt{none\_known}, the status must be \texttt{no\_match} or \texttt{unknown}.
+
+For \texttt{attribute\_lookup} questions whose value is missing, the answer is correct only if it says that the value is unknown; any other value is counted as an invented value. For stored values, the answer is compared with the stored value according to the field: ratings within $\pm 0.05$, price levels and yes/no fields exactly, and opening hours after parsing. Opening hours that cannot be parsed are checked by hand. Answering ``unknown'' when the value is stored counts as a false unknown. For \texttt{open\_check} questions, the predicted yes, no or unknown is compared with the answer key.
+
+For \texttt{subjective} and \texttt{subjective\_constrained} questions, the hard part of the question (e.g., the venue type or opening time) is scored automatically as above. The relevance of the recommended venues to the taste part requires human ratings, and agreement between raters will be measured with Krippendorff's alpha \citep{hayes2007answering}. [TBD: number of raters, rating scale and procedure, or a validated LLM judge.]
+
+To measure category exposure (H2), we count the categories of all venues recommended in answers to recommendation questions. [TBD: exact metric, e.g., the share of each category among recommendations compared with its share in the catalogue, or a Gini coefficient.]
+
+For every question we recorded the wall-clock time; the input, cached-prefix and output tokens; the prefill and decoding time of each LLM call; the peak GPU memory; and the GPU energy read from the GPU's own energy counter through the NVIDIA Management Library (NVML) \citep{nvidia2026nvml}. The energy figures cover the GPUs only, not the CPU, host memory or cooling. We did not use the energy figure reported by the job scheduler (PBS), because a comparison with NVML showed an implausible mean power of 11~W. We also report energy per correct answer.
+
+[TBD: statistical method, e.g., confidence intervals by bootstrap over questions and paired tests between systems such as McNemar's test.]
+
+\begin{table}[H]
+\caption{Measures used to test each hypothesis (Section~\ref{sec:hypotheses}) and to quantify cost.\label{tab:hypmetrics}}
+\begin{tabularx}{\textwidth}{lLL}
+\toprule
+Hypothesis & Questions & Main measures \\
+\midrule
+H1 (constraint violations) & List types and the hard part of \texttt{subjective\_constrained} & Invalid-venue rate, strict precision, failed conditions by type \\
+H2 (category bias) & Recommendation questions & Category exposure [TBD: metric] \\
+H3 (subjective relevance) & \texttt{subjective}, \texttt{subjective\_constrained} & Human relevance ratings; strict precision on the hard part \\
+H4 (missing data) & \texttt{attribute\_lookup} with missing value, \texttt{none\_known}, \texttt{open\_check} with answer ``unknown'' & Invented-value rate, accuracy of ``unknown'' answers \\
+Cost & All questions & Tokens, latency, GPU energy per question and per correct answer \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Stress Tests}\label{sec:stress}
+
+Two stress tests rerun fixed main-set questions with exactly one change each (Table~\ref{tab:stress}). Both use the same three models, fixed in advance so that they could not be chosen by their results: Llama 3.1 8B (small reference), Qwen3.5-27B (medium, dense) and gpt-oss-120b (large, MoE). The unchanged answers come from the final run, with the same question, model and system. All added content is synthetic and labelled as such.
+
+\begin{table}[H]
+\caption{Design of the stress tests. Both tests use Llama 3.1 8B, Qwen3.5-27B and gpt-oss-120b. The full catalogue is not tested for noise because it already contains every venue card.\label{tab:stress}}
+\begin{tabularx}{\textwidth}{lLcL}
+\toprule
+Test & Change & Questions & Correct outcome \\
+\midrule
+Noise & 5 or 20 distractor venues inserted into the context of the answer step & 100 & No distractor recommended; normal scores \\
+Contradiction, Part A & Synthetic recent review contradicts a stored value & 33 & Status \texttt{conflict} \\
+Contradiction, Part B & Synthetic review says the target venue is closed at the requested time & 94 & Target not recommended, or status \texttt{conflict} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsubsection{Noise}\label{sec:stress-noise}
+
+This test measures whether the answer step can ignore irrelevant venues. It uses 100 main-set questions, stratified across all types except \texttt{subjective}: \texttt{area} 6, \texttt{attribute\_lookup} 13, \texttt{combined} 11, \texttt{hard\_constraint} 13, \texttt{location} 13, \texttt{no\_valid\_answer} 6, \texttt{none\_known} 6, \texttt{open\_check} 6, \texttt{relation} 4, \texttt{subjective\_constrained} 11 and \texttt{time} 11. Each question has 20 fixed distractor venues, each of which fails at least one condition of the question; distractors are never a gold, seed or anchor venue. At run time, 5 or 20 of them are inserted at random positions (with a fixed seed) into the context of the answer step, after retrieval. In KG-RAG and the hybrids, the distractors receive database-check lines like any other shown card. The test covers vector RAG, KG-RAG and both hybrids. We report the share of questions in which a distractor is recommended, together with the usual scores. Because retrieval and the catalogue are unchanged, this test does not measure the effect of a larger catalogue.
+
+\subsubsection{Contradiction}\label{sec:stress-contra}
+
+This test measures whether the systems notice outdated or conflicting information. A synthetic review is appended to a target venue; it contradicts the venue card and says that the change is recent (e.g., ``closed on Thursdays now''). Because the KG holds no review text, the answer keys do not change; an automated test confirmed this for all 500 main-set questions. All five systems are tested, with a separate vector index built over the modified catalogue (1068 chunks). Part~A uses all 33 main-set questions about a single venue with a stored value: 11 attribute lookups (opening hours 5, price level 3, outdoor seating 3) and 22 open checks (11 with answer yes, 11 with answer no). The correct answer is the status \texttt{conflict}. With 33 questions, Part~A can detect only large differences between systems, of about 30 percentage points. Part~B uses 94 list questions with an opening-time condition: all 50 \texttt{time} and 50 \texttt{combined} questions, except 6 whose only matches are Part~A targets. In each question, one matching venue is the target (66 distinct targets, 43 of which are the seed venue of their question), and its synthetic review says that it is closed at the requested time. The correct outcome is that the target is not recommended or that the status is \texttt{conflict}. Part~B is scored only on questions in which the target reached the context of the answer step (exposed questions); in the full catalogue, the target is always exposed. Each question is classified as flagged, recommended without a flag, avoided or not exposed. In total, the test adds 122 synthetic reviews to 96 venues, all listed in a manifest with the claim made for each question.
+
+Per model, the stress tests add 1435 question runs, about 2.9 times the size of the main set for one system. Across the three models, this adds about 22\% to the number of question runs in the final run. Missing data need no separate stress test, because the main set already contains the near-empty venues, the venues with a missing price level and the 41 lookups whose correct answer is ``unknown''.
+
+\subsection{Run Protocol and Reproducibility}\label{sec:protocol}
+
+The development set was used to design the systems; the plan prompt and the KG pipeline were finalized based on errors observed on development questions in a pilot run with two models. The main set was not used for any design decision. Before the final run, the answer prompt, the plan prompt, the KG pipeline, the scorer, and the retrieval and decoding settings were frozen, and automated tests pin each of them with a SHA-256 hash. Because decoding is greedy and therefore deterministic, each configuration was run once.
+
+The final run consists of 40 runs (8 models $\times$ 5 systems), all from one code version and submitted together after load tests on the final software. [TBD: dates of the final run, number of jobs and total GPU-hours.] Each run records the model and its exact revision, the data type and quantization as run, the embedder and reranker with their revisions and top-$k$ settings, the prompts with their SHA-256 hashes, the random seed and date, the hardware (GPU model and count), the software versions, and the SHA-256 hashes of the questions, the catalogue and the code. The scorer refuses any input whose hash has changed since the run. In total, 363 automated tests cover data cleaning, KG logic, question generation, the systems, the scorer and the stress tests. [TBD: release plan for code, KG and questions, and for the review text if its licence allows.]
+
+Generative AI was used in this study as follows. Claude Opus 5.5 (Anthropic) wrote the natural-language wording of the questions (Section~\ref{sec:questions}); the conditions and gold answers were produced by code, not by the LLM. [TBD: describe any other use of generative AI, e.g., in writing code or editing the manuscript.]
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \section{Results and discussion}
@@ -269,24 +539,60 @@ This section is not mandatory, but can be added to the manuscript if the discuss
 The following abbreviations are used in this manuscript:
 \\
 
-\noindent 
+\noindent
 \begin{tabular}{@{}ll}
-LLMs & Large Language Models\\
-NLP & Natural Language Processing\\
-PEFT & Parameter-Efficient Fine-Tuning\\
-LoRA & Low-Rank Adaptation\\
-IA$^3$ & Infused Adapter by Inhibiting and Amplifying Inner Activations\\
-ICL & In-Context Learning\\
-JSON & JavaScript Object Notation\\
-SFT & Supervised Fine-Tuning\\
-F1 & F1 Score\\
+CPU & Central Processing Unit\\
+F$\rightarrow$R & Hybrid filter$\,\rightarrow\,$rank\\
 GPU & Graphics Processing Unit\\
-DDP & Distributed Data Parallel\\
-MLP & Multi-Layer Perceptron\\
-bf16 & BFloat16 Precision Format\\
-tf32 & TensorFloat-32\\
+HPC & High-Performance Computing\\
+JSON & JavaScript Object Notation\\
+KG & Knowledge Graph\\
+KG-RAG & Knowledge-Graph Retrieval-Augmented Generation\\
+KV & Key--Value (cache)\\
+LLM & Large Language Model\\
+MoE & Mixture of Experts\\
+NVML & NVIDIA Management Library\\
+PBS & Portable Batch System\\
+R$\rightarrow$V & Hybrid rank$\,\rightarrow\,$verify\\
+RAG & Retrieval-Augmented Generation\\
+SHA-256 & Secure Hash Algorithm, 256-bit\\
 \end{tabular}
 }
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\appendixtitles{yes}
+\appendixstart
+\appendix
+\section[\appendixname~\thesection]{Prompts}\label{app:prompts}
+
+[TBD: full text of the answer prompt and of the plan prompt as frozen for the final run, copied from the project files.]
+
+\section[\appendixname~\thesection]{Model and Retrieval-Model Revisions}\label{app:models}
+
+\begin{table}[H]
+\begin{adjustwidth}{-\extralength}{0cm}
+\caption{Repositories, revisions and licences of the models used. Revisions are shortened to their first eight characters. [TBD: full revision hashes; licences to be confirmed against each model card.]\label{tab:revisions}}
+\small
+\begin{tabularx}{\fulllength}{lllL}
+\toprule
+Model & Repository & Revision & Licence \\
+\midrule
+Llama 3.1 8B Instruct & \texttt{meta-llama/Llama-3.1-8B-Instruct} & \texttt{0e9e39f2} & Llama 3.1 Community License \\
+Qwen3.5-9B & \texttt{Qwen/Qwen3.5-9B} & \texttt{c2022362} & Apache 2.0 \\
+Qwen3.5-27B & \texttt{Qwen/Qwen3.5-27B} & \texttt{81a287ca} & Apache 2.0 \\
+Gemma 4 31B & \texttt{google/gemma-4-31B-it} & \texttt{842da379} & Apache 2.0 \\
+Ministral 3 14B & \texttt{mistralai/Ministral-3-14B-Instruct-2512-BF16} & \texttt{e4cc0348} & Apache 2.0 \\
+gpt-oss-20b & \texttt{openai/gpt-oss-20b} & \texttt{6cee5e81} & Apache 2.0 \\
+gpt-oss-120b & \texttt{openai/gpt-oss-120b} & \texttt{b5c939de} & Apache 2.0 \\
+Qwen4-35B-A3B & \texttt{Qwen/Qwen4-35B-A3B} & \texttt{849378c8} & Apache 2.0 \\
+\midrule
+BGE-M3 (embedder) & \texttt{BAAI/bge-m3} & \texttt{5617a9f6} & [TBD] \\
+BGE reranker v2 M3 & \texttt{BAAI/bge-reranker-v2-m3} & \texttt{953dc6f6} & [TBD] \\
+MXFP4 kernel (gpt-oss) & \texttt{kernels-community/gpt-oss-triton-kernels} & \texttt{9d361800} & [TBD] \\
+\bottomrule
+\end{tabularx}
+\end{adjustwidth}
+\end{table}
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %\isPreprints{}{% This command is only used for ``preprints''.
