@@ -168,13 +168,44 @@ $^{2}$ \quad Affiliation 2; e-mail@e-mail.com}
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
-\section{Introduction}
+\section{Introduction}\label{sec:intro}
 
-The template details the sections that can be used in a manuscript. Note that the order and names of article sections may differ from the requirements of the journal (e.g., the positioning of the Materials and Methods section). Please check the instructions on the authors' page of the journal to verify the correct order and names. For any questions, please contact the editorial office of the journal or support@mdpi.com. For LaTeX-related questions please contact latex@mdpi.com.%\endnote{This is an endnote.} % To use endnotes, please un-comment \printendnotes below (before References). Only journal Laws uses \footnote.
+Large language models (LLMs) are increasingly used to recommend places to visit, including points of interest and tourism services \citep{li2024large,karlovic2025context}. A typical tourist request mixes hard constraints, such as diet, price, opening time, distance or area, with matters of taste, such as ``romantic'' or ``local, not touristy''. A useful recommender must satisfy the hard constraints and use taste only to rank the venues that remain. Retrieval-augmented generation (RAG) is the usual way to ground an LLM in such data: a retriever selects relevant documents, and the LLM answers from them \citep{lewis2020retrieval,fan2024survey}.
 
-% The order of the section titles is different for some journals. Please refer to the "Instructions for Authors” on the journal homepage.
+Grounding does not remove the known failure modes of LLMs. LLMs can generate content that is not supported by their input or by facts \citep{huang2025survey,ji2023survey}, and they often fail to satisfy many constraints at once: on the TravelPlanner benchmark, a GPT-4-based agent reached a success rate of only 0.6\% \citep{xie2024travelplanner}. For a venue recommender, these failures take two concrete forms. The system may recommend a venue that breaks an explicit constraint, for example a restaurant that is closed at the requested time, or it may invent facts, such as a price level or opening hours that are not in the data. Tourism data are also incomplete; many venues have no recorded price or opening hours. A reliable system must therefore also say ``unknown'' when the data do not answer the question, and deciding when to abstain remains an open problem for LLMs \citep{wen2025know}.
 
-\section{Background and Related Work}
+Vector RAG has a structural limitation here. It retrieves text by semantic similarity, but a request for a venue ``open on Sunday at 20:00'' requires the opening hours to be parsed and evaluated, and ``within 500~m of the Arena'' requires a distance computed from coordinates. Similarity search performs neither check; it returns text that resembles the request and leaves the checking to the LLM. Embedding-based retrieval also has theoretical limits: the number of distinct top-$k$ result sets that any query can return is bounded by the embedding dimension \citep{weller2026theoretical}. In addition, retrieved passages that look relevant but do not contain the answer can lower the accuracy of the LLM \citep{cuconasu2024power}, and LLMs often fail to reject a question when the retrieved documents do not answer it or contain false information \citep{chen2024benchmarking}.
+
+One alternative is to skip retrieval and place the whole catalogue in a long-context prompt. Long-context models can outperform RAG when enough resources are available, but at a much higher cost \citep{li2024retrieval}, and they use information in the middle of a long context less well than information at its start or end \citep{liu2024lost}. In our setting, the full catalogue takes roughly 80,000 input tokens per question (Section~\ref{sec:models}), and the LLM still has to check every constraint itself.
+
+Knowledge graphs (KGs) offer a different route. A KG stores facts as typed entities and relations \citep{pan2024unifying}, so code can check constraints against it exactly, and graph-based RAG has become an active research area \citep{peng2025graph}. An LLM can translate a natural-language request into a structured query, as in text-to-SQL \citep{gao2024texttosql}, and code can then evaluate numeric, temporal and spatial conditions without relying on the LLM. A KG also makes missing data explicit: a fact is either stored or absent, so a query can return ``unknown'' instead of a guess, in the same way that three-valued query semantics handle missing values in databases \citep{libkin2016sql}.
+
+Our earlier survey found that combining RAG with KGs reduces hallucination, but that retrieval noise, knowledge drift (outdated information) and popularity bias remain open problems; it also called for fairness metrics and comparisons with traditional recommenders \citep{smajic2025large}. Our earlier tourism study compared seven local LLMs in a vector RAG pipeline built on tourist brochures and found that the models over-recommended gastronomy \citep{karlovic2025context}. That study measured only the relevance of recommendations, rated by experts, and did not check whether recommended venues satisfied the user's constraints or whether stated facts were true. Answering these questions requires a comparison in which grounding strategies share everything except the way they select venues, and in which constraint violations, invented venues, invented facts and the handling of missing data are scored automatically.
+
+This paper presents such a comparison for venue recommendation in Pula, Croatia. Tourism recommendation is a long-standing application area \citep{borras2014intelligent}, and it is a suitable test case for three reasons. Users state hard constraints together with taste; the data are incomplete, because many venues lack a price level or opening hours; and the data are heterogeneous, because restaurants have full records, while sights and nature venues have only descriptions and reviews. We built a geocoded catalogue of 298 venues and a KG derived from it. We then compared five grounding systems: vector RAG, the full catalogue in the prompt, KG-RAG, in which the LLM writes a structured filter that code executes on the KG, and two hybrids that combine the KG with vector retrieval. All systems share one venue card format and one answer prompt, so they differ only in which venues reach the LLM. Each system was run with eight open-weight LLMs from five model families, including dense and mixture-of-experts models, on 500 natural-language questions in 12 types. For every question with a non-subjective part, the gold answer was computed from the KG. Two stress tests measured robustness to irrelevant venues in the context and to synthetic reviews that contradict the stored data, and we recorded the latency, tokens and GPU energy of every question.
+
+The main research question is: Does a KG reduce invalid or hallucinated recommendations and category bias compared with vector RAG, and at what cost in latency, tokens and energy? We test four hypotheses:\label{sec:hypotheses}
+\begin{itemize}[align=left,labelwidth=2.2em,leftmargin=3.2em]
+\item[H1:] KG-RAG and the hybrids make fewer constraint violations than vector RAG (wrong diet or tag, closed at the requested time, wrong price level, too far away, or wrong area or type).
+\item[H2:] Vector RAG over-recommends dominant categories, such as food and drink, more than KG-RAG does.
+\item[H3:] The hybrids give the most relevant recommendations for subjective requests (e.g., ``romantic'' or ``local, not touristy'') while keeping the constraint accuracy of KG-RAG.
+\item[H4:] All systems invent facts, such as a price level or opening hours, more often for venues with missing data, and KG-RAG answers ``unknown'' more reliably than the other systems.
+\end{itemize}
+
+The contributions of this paper are as follows:
+\begin{enumerate}
+\item A benchmark with a computed answer key: a cleaned and geocoded catalogue of 298 venues in Pula, a KG built from it, and 572 natural-language questions in 12 types (500 main and 72 development questions). Every non-subjective question has a gold answer computed from the KG with three-valued logic (match, unknown or no match).
+\item A controlled comparison of five grounding strategies, including two hybrid designs that combine the KG with vector retrieval in opposite orders (filter, then rank; and rank, then verify). All five share one venue card format and one answer prompt.
+\item An evaluation across eight open-weight LLMs from five families, including dense and mixture-of-experts models, all run from official releases at pinned revisions.
+\item Automatic, fine-grained scoring: every recommended venue is labelled valid, unknown, invalid (with the failed conditions) or hallucinated, and abstention, ``unknown'' answers and invented facts are scored separately.
+\item Two controlled stress tests: injection of irrelevant venues after retrieval, and contradiction through synthetic reviews that leave the answer key unchanged.
+\item Cost accounting per question: latency, prefill and decoding time, input and output tokens, and GPU energy read from the GPU's own energy counter.
+\item A reproducible setup with pinned model and retrieval-model revisions, hashed prompts, and run records that store the configuration and the hashes of all inputs. [TBD: release plan for code, KG and questions.]
+\end{enumerate}
+
+The rest of the paper is organized as follows. Section~\ref{sec:related} reviews related work. Section~\ref{sec:methods} describes the catalogue, the KG, the question set, the five systems, the models and the evaluation. Section~\ref{sec:results} presents and discusses the results, Section~\ref{sec:limitations} states the limitations, and Section~\ref{sec:conclusions} concludes the paper.
+
+\section{Background and Related Work}\label{sec:related}
 
 The introduction should briefly place the study in a broad context and highlight why it is important. It should define the purpose of the work and its significance. The current state of the research field should be reviewed carefully and key publications cited. Please highlight controversial and diverging hypotheses when necessary. Finally, briefly mention the main aim of the work and highlight the principal conclusions. As far as possible, please keep the introduction comprehensible to scientists outside your particular field of research. Citing a journal paper \citep{ref-journal}.  Now citing a book reference \citep{ref-book1,ref-book2} or other reference types \citep{ref-unpublish,ref-url}. Please use the command \citep{ref-proceeding,ref-thesis} for the following MDPI journals, which use author--date citation: Administrative Sciences, Arts, Behavioral Sciences, Businesses, Econometrics, Economies, Education Sciences, European Journal of Investigation in Health, Psychology and Education, Games, Genealogy, Histories, Humanities, Humans, IJFS, Journal of Intelligence, Journalism and Media, JRFM, Languages, Laws, Literature, Psychology International, Publications, Religions, Risks, Social Sciences, Tourism and Hospitality, Youth. 
 
@@ -460,14 +491,14 @@ The final run consists of 40 runs (8 models $\times$ 5 systems), all from one co
 Generative AI was used in this study as follows. Claude Opus 5.5 (Anthropic) wrote the natural-language wording of the questions (Section~\ref{sec:questions}); the conditions and gold answers were produced by code, not by the LLM. [TBD: describe any other use of generative AI, e.g., in writing code or editing the manuscript.]
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-\section{Results and discussion}
+\section{Results and Discussion}\label{sec:results}
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-\section{Limitations and Future Work}
+\section{Limitations and Future Work}\label{sec:limitations}
 
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-\section{Conclusions}
+\section{Conclusions}\label{sec:conclusions}
 
 This section is not mandatory, but can be added to the manuscript if the discussion is unusually long or complex.
 

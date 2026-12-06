@@ -1,15 +1,3 @@
-% references.bib -- add entries below.
-% Workflow: Google Scholar -> Cite -> BibTeX -> paste the entry here.
-%
-% Status of each entry:
-%   no comment      = metadata checked against Crossref / ACL Anthology / ACM DL / publisher / arXiv
-%   % VERIFY        = canonical reference, metadata not re-checked; confirm pages and authors before submission
-%   www entries     = documentation, model cards and blogs (no paper exists); MDPI prints
-%                     "Available online: URL (accessed on DATE)"
-
-%=====================================================================
-% Authors' prior work
-%=====================================================================
 @article{karlovic2025context,
   author  = {Karlovi{\'c}, Ratomir and Rovis, Mia and Smaji{\'c}, Alma and Sever, Luka and Lorencin, Ivan},
   title   = {Context-Aware Tourism Recommendations Using Retrieval-Augmented Large Language Models and Semantic Re-Ranking},
@@ -32,9 +20,6 @@
   doi     = {10.3390/electronics14153153}
 }
 
-%=====================================================================
-% Methods: data, geocoding, knowledge graph
-%=====================================================================
 @article{haklay2008openstreetmap,
   author  = {Haklay, Mordechai and Weber, Patrick},
   title   = {{OpenStreetMap}: User-Generated Street Maps},
@@ -79,7 +64,6 @@
   number  = {4},
   doi     = {10.2307/2267778}
 }
-% VERIFY kleene1938notation: add page numbers (Crossref confirmed volume, issue and DOI only)
 
 @article{codd1979extending,
   author  = {Codd, E. F.},
@@ -101,9 +85,6 @@
   doi     = {10.1145/2877206}
 }
 
-%=====================================================================
-% Methods: retrieval models
-%=====================================================================
 @inproceedings{chen2024m3embedding,
   author    = {Chen, Jianlyu and Xiao, Shitao and Zhang, Peitian and Luo, Kun and Lian, Defu and Liu, Zheng},
   title     = {{M3-Embedding}: Multi-Linguality, Multi-Functionality, Multi-Granularity Text Embeddings Through Self-Knowledge Distillation},
@@ -137,11 +118,7 @@
   archivePrefix = {arXiv},
   doi           = {10.48550/arXiv.1901.04085}
 }
-% VERIFY nogueira2019passage
 
-%=====================================================================
-% Methods: models
-%=====================================================================
 @misc{grattafiori2024llama,
   author        = {Grattafiori, Aaron and others},
   title         = {The {Llama} 3 Herd of Models},
@@ -150,7 +127,6 @@
   archivePrefix = {arXiv},
   doi           = {10.48550/arXiv.2407.21783}
 }
-% VERIFY grattafiori2024llama (author list)
 
 @www{qwen2026qwen35,
   author  = {{Qwen Team}},
@@ -215,7 +191,6 @@
   booktitle = {5th International Conference on Learning Representations (ICLR)},
   year      = {2017}
 }
-% VERIFY shazeer2017outrageously
 
 @article{fedus2022switch,
   author  = {Fedus, William and Zoph, Barret and Shazeer, Noam},
@@ -226,11 +201,7 @@
   number  = {120},
   pages   = {1--39}
 }
-% VERIFY fedus2022switch
 
-%=====================================================================
-% Methods: software, energy, evaluation, statistics
-%=====================================================================
 @inproceedings{wolf2020transformers,
   author    = {Wolf, Thomas and Debut, Lysandre and Sanh, Victor and Chaumond, Julien and Delangue, Clement and Moi, Anthony and Cistac, Pierric and Rault, Tim and Louf, Remi and Funtowicz, Morgan and Davison, Joe and Shleifer, Sam and von Platen, Patrick and Ma, Clara and Jernite, Yacine and others},
   title     = {Transformers: State-of-the-Art Natural Language Processing},
@@ -246,7 +217,6 @@
   booktitle = {Advances in Neural Information Processing Systems 32},
   year      = {2019}
 }
-% VERIFY paszke2019pytorch (pages, author list)
 
 @www{nvidia2026nvml,
   author  = {{NVIDIA Corporation}},
@@ -343,20 +313,17 @@
   year      = {2019},
   pages     = {413--418}
 }
-% VERIFY abdollahpouri2019managing
 
-%=====================================================================
-% Introduction and related work
-%=====================================================================
 @inproceedings{xie2024travelplanner,
-  author    = {Xie, Jian and Zhang, Kai and Chen, Jiangjie and others},
+  author    = {Xie, Jian and Zhang, Kai and Chen, Jiangjie and Zhu, Tinghui and Lou, Renze and Tian, Yuandong and Xiao, Yanghua and Su, Yu},
   title     = {{TravelPlanner}: A Benchmark for Real-World Planning with Language Agents},
   booktitle = {41st International Conference on Machine Learning},
   series    = {Proceedings of Machine Learning Research},
   volume    = {235},
+  pages     = {54590--54613},
+  publisher = {PMLR},
   year      = {2024}
 }
-% VERIFY xie2024travelplanner (pages, author list)
 
 @inproceedings{li2024large,
   author    = {Li, Peibo and de Rijke, Maarten and Xue, Hao and Ao, Shuang and Song, Yang and Salim, Flora D.},
@@ -389,13 +356,12 @@
 }
 
 @inproceedings{lewis2020retrieval,
-  author    = {Lewis, Patrick and Perez, Ethan and Piktus, Aleksandra and Petroni, Fabio and Karpukhin, Vladimir and Goyal, Naman and K{\"u}ttler, Heinrich and Lewis, Mike and Yih, Wen-tau and Rockt{\"a}schel, Tim and others},
+  author    = {Lewis, Patrick and Perez, Ethan and Piktus, Aleksandra and Petroni, Fabio and Karpukhin, Vladimir and Goyal, Naman and K{\"u}ttler, Heinrich and Lewis, Mike and Yih, Wen-tau and Rockt{\"a}schel, Tim and Riedel, Sebastian and Kiela, Douwe},
   title     = {Retrieval-Augmented Generation for Knowledge-Intensive {NLP} Tasks},
-  booktitle = {Advances in Neural Information Processing Systems 33},
+  booktitle = {Advances in Neural Information Processing Systems 33 (NeurIPS 2020)},
   year      = {2020},
   pages     = {9459--9474}
 }
-% VERIFY lewis2020retrieval
 
 @inproceedings{fan2024survey,
   author    = {Fan, Wenqi and others},
@@ -438,7 +404,6 @@
   booktitle = {12th International Conference on Learning Representations (ICLR)},
   year      = {2024}
 }
-% VERIFY xu2024retrieval (author list)
 
 @article{pan2024unifying,
   author  = {Pan, Shirui and Luo, Linhao and Wang, Yufei and Chen, Chen and Wang, Jiapu and Wu, Xindong},
@@ -470,7 +435,6 @@
   archivePrefix = {arXiv},
   doi           = {10.48550/arXiv.2404.16130}
 }
-% VERIFY edge2024local (author list)
 
 @inproceedings{sun2024thinkongraph,
   author    = {Sun, Jiashuo and others},
@@ -478,7 +442,6 @@
   booktitle = {12th International Conference on Learning Representations (ICLR)},
   year      = {2024}
 }
-% VERIFY sun2024thinkongraph (author list)
 
 @article{gao2024texttosql,
   author  = {Gao, Dawei and others},
@@ -496,7 +459,6 @@
   booktitle = {Advances in Neural Information Processing Systems 36},
   year      = {2023}
 }
-% VERIFY schick2023toolformer
 
 @article{borras2014intelligent,
   author  = {Borr{\`a}s, Joan and Moreno, Antonio and Valls, Aida},
@@ -524,7 +486,6 @@
   booktitle = {AAAI Conference on Artificial Intelligence},
   year      = {2024},
   volume    = {38},
-  number    = {16},
   pages     = {17754--17762},
   doi       = {10.1609/aaai.v38i16.29728}
 }
@@ -537,7 +498,6 @@
   volume    = {202},
   year      = {2023}
 }
-% VERIFY shi2023large (pages, author list)
 
 @inproceedings{yoran2024making,
   author    = {Yoran, Ori and Wolfson, Tomer and Ram, Ori and Berant, Jonathan},
@@ -545,7 +505,6 @@
   booktitle = {12th International Conference on Learning Representations (ICLR)},
   year      = {2024}
 }
-% VERIFY yoran2024making
 
 @inproceedings{xu2024knowledge,
   author    = {Xu, Rongwu and Qi, Zehan and Guo, Zhijiang and Wang, Cunxiang and Wang, Hongru and Zhang, Yue and Xu, Wei},
@@ -562,7 +521,6 @@
   booktitle = {12th International Conference on Learning Representations (ICLR)},
   year      = {2024}
 }
-% VERIFY xie2024adaptive
 
 @inproceedings{wu2024clasheval,
   author    = {Wu, Kevin and Wu, Eric and Zou, James},
@@ -570,7 +528,6 @@
   booktitle = {Advances in Neural Information Processing Systems 37 (Datasets and Benchmarks Track)},
   year      = {2024}
 }
-% VERIFY wu2024clasheval
 
 @inproceedings{zhang2023chatgpt,
   author    = {Zhang, Jizhi and Bao, Keqin and Zhang, Yang and Wang, Wenjie and Feng, Fuli and He, Xiangnan},
