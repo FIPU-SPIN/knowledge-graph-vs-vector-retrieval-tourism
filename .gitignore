@@ -75,11 +75,6 @@ acs-*.bib
 # comment
 *.cut
 
-# context
-*.tuc
-*.tui
-*.tuo
-
 # cprotect
 *.cpt
 
@@ -192,7 +187,6 @@ acs-*.bib
 # minted
 _minted*
 *.data.minted
-*.errlog.minted
 *.pyg
 
 # morewrites
@@ -245,9 +239,6 @@ pythontex-files-*/
 
 # thmtools
 *.loe
-
-# thumbs
-*.tmb
 
 # TikZ & PGF
 *.dpth
@@ -314,7 +305,7 @@ TSWLatexianTemp*
 *.tps
 
 # auto folder when using emacs and auctex
-auto/*
+./auto/*
 *.el
 
 # expex forward references with \gathertags
